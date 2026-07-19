@@ -1,139 +1,100 @@
-<p align="center">
-  <img src="docs/turnscope-preview.svg" alt="TurnScope timeline and event inspector" width="100%">
-</p>
+# TurnScope
 
-<h1 align="center">TurnScope</h1>
+[![CI](https://github.com/tageecc/turnscope/actions/workflows/ci.yml/badge.svg)](https://github.com/tageecc/turnscope/actions/workflows/ci.yml) [![MIT License](https://img.shields.io/badge/license-MIT-5EEAD4.svg)](LICENSE) · [简体中文](README.zh-CN.md)
 
-<p align="center"><strong>A local observability TUI for Codex sessions.</strong></p>
+Codex can spend minutes on a turn while the UI only says it is still working. That leaves a fairly basic question unanswered: was the time spent on the model, a shell command, an MCP call, or output streaming?
 
-<p align="center">
-  <a href="https://github.com/tageecc/turnscope/actions/workflows/ci.yml"><img src="https://github.com/tageecc/turnscope/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5EEAD4.svg" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Go-1.26-82AAFF.svg" alt="Go 1.26">
-</p>
+I built TurnScope to answer that from the session data Codex already keeps on disk. It is a read-only terminal app. There is no daemon, browser UI, account, or telemetry upload.
 
-<p align="center"><a href="README.zh-CN.md">简体中文</a></p>
-
-TurnScope turns local Codex rollout events and telemetry into an inspectable
-trace. It answers the practical question behind a slow task: **where did the
-time go?**
-
-Everything runs locally. TurnScope opens Codex state read-only and sends no
-telemetry of its own.
-
-## Highlights
-
-- **Critical-path overview** — total duration, first token, first visible text,
-  model/orchestration residual, tool wall time, and visible output time.
-- **Three timeline views** — Chrome-style waterfall, Perfetto-style tracks, and
-  a derived flame-allocation view.
-- **Event inspector** — persisted reasoning summaries, prompts, agent messages,
-  formatted tool input/output, call IDs, Skill attribution, MCP routing, status,
-  and timing.
-- **Interactive trace navigation** — select, filter, zoom, pan, focus, and
-  inspect without leaving the terminal.
-- **Tool, Skill, and MCP breakdowns** — handler duration, cumulative and
-  non-overlapping wall time, direct/inferred Skill attribution, server calls,
-  readiness, and cache state.
-- **Token diagnostics** — input, cached input, visible output, reasoning output,
-  context utilization, and per-turn trends.
-- **Terminal-native rendering** — responsive layouts, restrained motion, and no
-  forced background color.
+![TurnScope timeline and event inspector](docs/turnscope-preview.svg)
 
 ## Install
 
-Requirements: Go 1.26 or newer and local Codex session data.
+TurnScope needs Go 1.26 or newer and at least one local Codex session.
 
 ```bash
 go install github.com/tageecc/turnscope/cmd/turnscope@latest
+turnscope --latest
 ```
 
-Or build from source:
+To build the current source instead:
 
 ```bash
 git clone https://github.com/tageecc/turnscope.git
 cd turnscope
 make build
-./turnscope
+./turnscope --latest
 ```
 
-## Quick start
+## What it shows
 
-Open the session picker:
+- The overview splits wall-clock time into tool execution, visible output, and a model/orchestration remainder.
+- The timeline can be viewed as a network-style waterfall, parallel tracks, or a proportional flame allocation.
+- Selecting an event opens its recorded metadata. For tool calls this includes the input and output preview; for reasoning events it includes summary or content that Codex persisted as text.
+- Separate views group calls by tool, Skill, MCP server, and token usage.
 
-```bash
-turnscope
-```
+TurnScope does not claim to measure private model reasoning directly. The model/orchestration number is what remains after known tool and visible-output intervals are removed. It can include transport, queueing, context processing, reasoning, and client-side orchestration.
 
-Open the latest session or a known thread:
+## Open a session
+
+Run `turnscope` with no arguments to use the session picker, or jump straight to a session:
 
 ```bash
 turnscope --latest
 turnscope --thread THREAD_ID
-```
-
-Inspect a specific zero-based turn or print a plain-text report:
-
-```bash
 turnscope --thread THREAD_ID --turn 0
-turnscope --latest --plain
 ```
 
-Use another Codex state directory or disable motion:
+The turn index is zero-based. Without `--turn`, TurnScope opens the latest turn.
+
+Other useful options:
 
 ```bash
-turnscope --codex-home /path/to/codex-home
-turnscope --no-motion
+turnscope --latest --plain                 # print a text report
+turnscope --codex-home /path/to/codex-home # read another state directory
+turnscope --no-motion                      # disable animation
+turnscope --version
 ```
 
-## Timeline controls
+## Timeline keys
 
 | Key | Action |
 | --- | --- |
-| `v` | Cycle Waterfall → Tracks → Flame Allocation |
-| `j/k`, `↑/↓`, `,/.` | Select events |
-| `h/l` | Pan the visible time window |
+| `v` | Cycle through Waterfall, Tracks, and Flame Allocation |
+| `j/k`, `↑/↓`, `,/.` | Select an event |
+| `h/l` | Pan the time window |
 | `+/-` | Zoom around the selected event |
-| `f` | Focus the selected event / fit the full turn |
-| `/` | Filter events, tools, Skills, MCP servers, details, or call IDs |
-| `c` | Toggle critical/duration-bearing events |
+| `f` | Focus the selected event; press again to fit the turn |
+| `/` | Filter by event, tool, Skill, MCP server, detail text, or call ID |
+| `c` | Show only duration-bearing events |
 | `Enter` | Open or close the event inspector |
-| `Tab`, `Shift+Tab` | Cycle inspector panes |
-| `s`, `i`, `o` | Jump to Summary, Input, or Output |
-| `PgUp/PgDn`, `Ctrl+U/Ctrl+D`, `Home/End` | Scroll inspector content |
+| `Tab`, `Shift+Tab` | Move between inspector panes |
+| `s`, `i`, `o` | Open Summary, Input, or Output |
+| `PgUp/PgDn`, `Ctrl+U/Ctrl+D`, `Home/End` | Scroll the inspector |
 
-Use `←/→` or `1`–`6` to switch main views, `[`/`]` to change turns, `r`
-to refresh, and `Esc` to move back through the current context.
+Use `←/→` or `1`–`6` to change the main view, `[`/`]` to change turns, `r` to reload the data, and `Esc` to step back.
 
-## What the timings mean
+## Timing notes
 
-- **Tool wall time** is the union of tool execution intervals. Parallel calls
-  are counted once on the critical path.
-- **Tool cumulative** is the sum of individual tool durations and can include
-  overlapping work.
-- **Visible output** spans `response.content_part.added` through
-  `response.output_text.done` when those telemetry events exist.
-- **Model / orchestration** is residual wall time after tool critical-path and
-  visible-output intervals. It includes request transport, server wait, context
-  processing, model reasoning, and client orchestration.
-- **Flame Allocation** is a proportional derived view, not a sampled CPU call
-  stack.
+Tool wall time is the union of all tool intervals, so parallel calls count once. Tool cumulative time is the simple sum and may therefore be larger.
 
-## Data sources and privacy
+Visible output runs from `response.content_part.added` to `response.output_text.done` when both telemetry events are present. Flame Allocation is derived from recorded durations; it is not a sampled CPU flame graph.
 
-TurnScope correlates:
+Missing telemetry stays missing. TurnScope shows a dash rather than inventing a timestamp.
 
-- `~/.codex/sessions/**/rollout-*.jsonl`
-- the Codex thread index
-- `logs_2.sqlite` and its nanosecond telemetry
+## Files read
 
-SQLite databases are opened read-only/query-only. Tool output is retained as a
-64 KiB in-memory preview per call; the inspector reports the complete recorded
-size for larger payloads. Reasoning detail contains plaintext summary/content
-persisted by Codex. Encrypted reasoning payloads stay outside the text pane.
+TurnScope correlates the following local data:
 
-Tool payloads, prompts, and paths may contain sensitive data. Review screenshots
-and copied inspector text before sharing them.
+```text
+~/.codex/sessions/**/rollout-*.jsonl
+Codex thread index
+logs_2.sqlite
+```
+
+SQLite is opened in read-only/query-only mode. Each tool result keeps up to 64 KiB as an in-memory preview while the inspector still reports the recorded full size. Encrypted reasoning payloads are not decoded.
+
+Prompts, tool arguments, output, and local paths can contain secrets. Check the inspector before copying its contents or sharing a screenshot.
 
 ## Development
 
@@ -144,11 +105,6 @@ go vet ./...
 make build
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Contribution notes are in [CONTRIBUTING.md](CONTRIBUTING.md). Security reports should follow [SECURITY.md](SECURITY.md).
 
-## License
-
-[MIT](LICENSE)
-
-TurnScope is an independent open-source project and is not affiliated with or
-endorsed by OpenAI. Codex is a trademark of its respective owner.
+TurnScope is released under the [MIT License](LICENSE). It is an independent project and is not affiliated with OpenAI.
