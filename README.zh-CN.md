@@ -2,42 +2,42 @@
 
 [![CI](https://github.com/tageecc/turnscope/actions/workflows/ci.yml/badge.svg)](https://github.com/tageecc/turnscope/actions/workflows/ci.yml) [![MIT License](https://img.shields.io/badge/license-MIT-5EEAD4.svg)](LICENSE) · [English](README.md)
 
-Codex 一直显示“运行中”时，我想知道的往往不是它有没有在跑，而是时间卡在了哪里：模型、Shell 命令、MCP 调用，还是输出阶段？
+TurnScope 是用于分析 Codex 本地会话耗时的只读终端工具。它关联 rollout 记录、thread 元数据与 SQLite telemetry，以 Turn 为单位展示耗时、Tool 活动、Skill 与 MCP 归因以及 Token 用量。
 
-TurnScope 就是为这个问题写的。它直接读取 Codex 留在本机的会话数据，用 TUI 把一次任务的耗时拆开看。没有常驻进程，不需要浏览器，也不会上传 telemetry。
+所有分析均在本机完成。TurnScope 不修改 Codex 状态，也不传输会话数据。
 
 ![TurnScope 时间线与事件详情](docs/turnscope-preview.svg)
 
-## 安装
+## 运行要求
 
-需要 Go 1.26 或更高版本，并且本机至少运行过一次 Codex 会话。
+- Go 1.26 或更高版本
+- 本地 Codex 状态目录，其中包含 `state_5.sqlite`、`logs_2.sqlite` 和会话 rollout 文件
+
+默认状态目录为 `~/.codex`。
+
+## 安装
 
 ```bash
 go install github.com/tageecc/turnscope/cmd/turnscope@latest
-turnscope --latest
 ```
 
-也可以从源码构建：
+从源码构建：
 
 ```bash
 git clone https://github.com/tageecc/turnscope.git
 cd turnscope
 make build
-./turnscope --latest
 ```
 
-## 能看到什么
+## 使用
 
-- Overview 把总耗时拆成 Tool 执行、可见输出和 Model / orchestration 残差。
-- Timeline 有 Waterfall、Tracks 和 Flame Allocation 三种看法。
-- 选中事件后可以打开详情。Tool 事件会显示入参和 Output 预览；Reasoning 事件只显示 Codex 实际落盘的文本 summary/content。
-- Tools、Skills、MCP、Tokens 页面用不同维度汇总同一轮数据。
+打开会话选择器：
 
-这里有一个重要边界：TurnScope 并不是直接测量模型内部的推理时间。Model / orchestration 是扣除已知 Tool 区间和可见输出区间后的剩余时间，其中还可能包括传输、排队、上下文处理和客户端编排。
+```bash
+turnscope
+```
 
-## 打开会话
-
-直接运行 `turnscope` 会进入会话选择器。也可以跳过选择器：
+打开最新会话、指定 thread 或指定 Turn：
 
 ```bash
 turnscope --latest
@@ -45,16 +45,37 @@ turnscope --thread THREAD_ID
 turnscope --thread THREAD_ID --turn 0
 ```
 
-Turn 从 0 开始编号；没有传 `--turn` 时，默认打开最后一轮。
-
-几个常用选项：
+直接输出报告，不启动 TUI：
 
 ```bash
-turnscope --latest --plain                 # 打印纯文本报告
-turnscope --codex-home /path/to/codex-home # 读取另一份 Codex 状态目录
-turnscope --no-motion                      # 关闭动效
-turnscope --version
+turnscope --latest --plain
 ```
+
+### 命令行选项
+
+| 选项 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--codex-home PATH` | Codex 状态目录 | `~/.codex` |
+| `--thread ID` | 打开指定 thread | 会话选择器 |
+| `--latest` | 打开最近更新的 thread | 关闭 |
+| `--turn N` | 打开从 0 开始编号的 Turn | 最后一个 Turn |
+| `--plain` | 输出文本报告，不启动 TUI | 关闭 |
+| `--no-motion` | 关闭 TUI 动效 | 关闭 |
+| `--limit N` | 会话选择器最多加载的会话数 | `100` |
+| `--version` | 输出版本信息 | 关闭 |
+
+## 视图
+
+| 视图 | 展示内容 |
+| --- | --- |
+| Overview | Turn 总耗时、首 Token、首段可见输出、Tool wall time、Model / orchestration 残差和数据源统计 |
+| Timeline | 已记录事件的 Waterfall、并行 Tracks 和比例 Flame Allocation |
+| Tools | Tool 名称、来源、记录耗时、相对耗时占比和 Skill 归因 |
+| Skills | direct/inferred 归因、调用次数、Tool 累计耗时以及首个到最后一个归因调用的 wall span |
+| MCP | Server readiness、Tool cache 状态、可用 Tool 数、调用次数和调用耗时 |
+| Tokens | Input、cached input、total output、reasoning output、estimated visible output、上下文占用和吞吐率 |
+
+在 Timeline 中选中事件并按 `Enter` 可打开详情。Tool 事件会在相应字段可用时显示已记录的 Input、Output 预览、路由信息、状态和总耗时。Summary、Input 和 Output 页面只展示 Codex 本地记录中实际存在的数据；加密的 Reasoning payload 不会被解码。
 
 ## Timeline 快捷键
 
@@ -64,37 +85,46 @@ turnscope --version
 | `j/k`、`↑/↓`、`,/.` | 选择事件 |
 | `h/l` | 平移时间窗口 |
 | `+/-` | 围绕当前事件缩放 |
-| `f` | 聚焦当前事件；再次按下恢复整轮视图 |
+| `f` | 聚焦当前事件；再次按下恢复整个 Turn |
 | `/` | 按事件、Tool、Skill、MCP、详情文本或 Call ID 筛选 |
-| `c` | 只看有耗时区间的事件 |
+| `c` | 只显示包含耗时区间的事件 |
 | `Enter` | 打开或关闭事件详情 |
 | `Tab`、`Shift+Tab` | 切换详情页 |
 | `s`、`i`、`o` | 打开 Summary、Input 或 Output |
 | `PgUp/PgDn`、`Ctrl+U/Ctrl+D`、`Home/End` | 滚动详情 |
 
-主页面用 `←/→` 或 `1`–`6` 切换，`[`/`]` 切换 Turn，`r` 重新读取数据，`Esc` 返回上一层。
+使用 `←/→` 或 `1`–`6` 切换主视图，`[`/`]` 切换 Turn，`r` 重新加载数据，`Esc` 返回上一层。
 
-## 耗时怎么算
+## 计时口径
 
-Tool wall time 取所有 Tool 执行区间的并集，所以并行调用只算一次。Tool cumulative 则直接累加每次调用，数值可能更大。
+| 指标 | 定义 |
+| --- | --- |
+| Turn duration | 已完成 Turn 使用 `task_complete` 记录的 `duration_ms`；仍在运行且缺少 `task_complete` 时，使用 `task_started` 到最后一条已记录事件的区间。 |
+| Time to first token | Codex 在 Turn 完成时记录的 `time_to_first_token_ms`，该时间点可能早于首段可见文本。 |
+| First visible output | `task_started` 到第一条 `response.content_part.added` 的区间。 |
+| Tool cumulative time | 当前 Turn 内所有 Tool 调用时长之和，重叠调用分别计入。 |
+| Tool wall time | Tool 执行区间的并集，并发调用的重叠部分只计一次。 |
+| Visible output time | 第一条 `response.content_part.added` 到最后一条 `response.output_text.done` 的区间。 |
+| Model / orchestration | `max(0, Turn duration - Tool wall time - Visible output time)`。该残差可能包含请求传输、服务端等待、上下文处理、模型推理和客户端编排，不等同于模型推理耗时。 |
+| Flame Allocation | 按比例展示 Model / orchestration、Tool wall time 和 Visible output time，并非 CPU 采样调用栈。 |
 
-如果 telemetry 完整，Visible output 从 `response.content_part.added` 算到 `response.output_text.done`。Flame Allocation 也是按现有时长推导出的比例图，并不是 CPU 采样火焰图。
+依赖缺失 telemetry 的指标保持为空，不使用估算值补全。
 
-缺失的 telemetry 会显示为短横线，不会拿推算值填上。
+## 数据处理
 
-## 读取哪些数据
-
-TurnScope 会关联：
+TurnScope 读取以下文件：
 
 ```text
 ~/.codex/sessions/**/rollout-*.jsonl
-Codex thread index
-logs_2.sqlite
+~/.codex/state_5.sqlite
+~/.codex/logs_2.sqlite
 ```
 
-SQLite 使用 read-only/query-only 模式打开。每次 Tool 调用最多在内存中保留 64 KiB Output 预览，详情里仍会标出完整的落盘大小。加密的 Reasoning payload 保持原样。
+SQLite 使用 `mode=ro` 和 `query_only(1)` 打开，同时兼容数据库位于 `~/.codex/sqlite/` 的目录结构。
 
-Prompt、Tool 参数、Output 和本地路径里可能带有敏感信息。复制详情或分享截图前，最好先扫一眼。
+每次 Tool 调用最多保留 64 KiB Output 作为内存预览，报告元数据仍记录完整大小。Reasoning 详情仅包含 Codex 已落盘的明文 summary 或 content。
+
+会话记录可能包含 Prompt、Tool 参数、Output 和本地路径。复制或公开详情前应检查相关内容。
 
 ## 开发
 
@@ -105,6 +135,10 @@ go vet ./...
 make build
 ```
 
-贡献说明见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题请按 [SECURITY.md](SECURITY.md) 提交。
+贡献规范见 [CONTRIBUTING.md](CONTRIBUTING.md)，漏洞报告方式见 [SECURITY.md](SECURITY.md)。
 
-TurnScope 使用 [MIT License](LICENSE)，是独立项目，与 OpenAI 没有隶属关系。
+## 许可证
+
+[MIT](LICENSE)
+
+TurnScope 是独立项目，与 OpenAI 没有隶属关系。
