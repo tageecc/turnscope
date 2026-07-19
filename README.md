@@ -1,6 +1,6 @@
 # TurnScope
 
-[![CI](https://github.com/tageecc/turnscope/actions/workflows/ci.yml/badge.svg)](https://github.com/tageecc/turnscope/actions/workflows/ci.yml) [![MIT License](https://img.shields.io/badge/license-MIT-5EEAD4.svg)](LICENSE) · [简体中文](README.zh-CN.md)
+[![CI](https://github.com/tageecc/turnscope/actions/workflows/ci.yml/badge.svg)](https://github.com/tageecc/turnscope/actions/workflows/ci.yml) · [MIT License](LICENSE) · [简体中文](README.zh-CN.md)
 
 TurnScope is a read-only TUI for analyzing latency in local Codex sessions. It correlates rollout records, thread metadata, and SQLite telemetry to report per-turn timing, tool activity, Skill and MCP attribution, and token usage.
 
