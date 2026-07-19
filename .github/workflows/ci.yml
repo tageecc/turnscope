@@ -21,6 +21,12 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "18"
+          package-manager-cache: false
+
       - name: Download dependencies
         run: go mod download
 
@@ -32,6 +38,9 @@ jobs:
 
       - name: Test with race detector
         run: go test -race ./...
+
+      - name: Test npm packaging tools
+        run: npm --prefix npm test
 
       - name: Build
         run: go build -trimpath ./cmd/turnscope

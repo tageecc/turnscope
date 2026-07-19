@@ -10,12 +10,29 @@ Analysis is performed locally. TurnScope does not modify Codex state or transmit
 
 ## Requirements
 
-- Go 1.26 or later
 - A local Codex state directory containing `state_5.sqlite`, `logs_2.sqlite`, and session rollout files
+- Node.js 18 or later for npm installation, or Go 1.26 or later for source installation
 
 The default state directory is `~/.codex`.
 
 ## Installation
+
+Install the platform-specific native binary through npm:
+
+```bash
+npm install --global turnscope
+turnscope --latest
+```
+
+Run without a global installation:
+
+```bash
+npx turnscope --latest
+```
+
+The npm package supports macOS, Linux, and Windows on ARM64 and x64. It uses npm platform packages and does not run a post-install download script.
+
+Install with Go:
 
 ```bash
 go install github.com/tageecc/turnscope/cmd/turnscope@latest
@@ -133,6 +150,8 @@ make test
 go test -race ./...
 go vet ./...
 make build
+make npm-test
+make npm-packages
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [SECURITY.md](SECURITY.md) for vulnerability reporting.

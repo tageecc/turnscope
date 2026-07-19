@@ -10,12 +10,29 @@ TurnScope 是用于分析 Codex 本地会话耗时的只读终端工具。它关
 
 ## 运行要求
 
-- Go 1.26 或更高版本
 - 本地 Codex 状态目录，其中包含 `state_5.sqlite`、`logs_2.sqlite` 和会话 rollout 文件
+- 使用 npm 安装时需要 Node.js 18 或更高版本；从源码安装时需要 Go 1.26 或更高版本
 
 默认状态目录为 `~/.codex`。
 
 ## 安装
+
+通过 npm 安装当前平台的原生二进制：
+
+```bash
+npm install --global turnscope
+turnscope --latest
+```
+
+也可以直接运行：
+
+```bash
+npx turnscope --latest
+```
+
+npm 包支持 macOS、Linux 和 Windows 的 ARM64 与 x64 平台。安装过程使用 npm 平台包，不执行额外的 post-install 下载脚本。
+
+通过 Go 安装：
 
 ```bash
 go install github.com/tageecc/turnscope/cmd/turnscope@latest
@@ -133,6 +150,8 @@ make test
 go test -race ./...
 go vet ./...
 make build
+make npm-test
+make npm-packages
 ```
 
 贡献规范见 [CONTRIBUTING.md](CONTRIBUTING.md)，漏洞报告方式见 [SECURITY.md](SECURITY.md)。

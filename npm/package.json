@@ -1,0 +1,16 @@
+{
+  "name": "turnscope-release-tools",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build:binaries": "node scripts/build-binaries.mjs",
+    "build:packages": "node scripts/build-packages.mjs",
+    "verify:packages": "node scripts/verify-packages.mjs",
+    "smoke:install": "node scripts/smoke-install.mjs",
+    "publish:packages": "node scripts/publish-packages.mjs"
+  }
+}

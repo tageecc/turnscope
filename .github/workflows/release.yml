@@ -1,0 +1,234 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic version without the v prefix
+        required: true
+        default: "0.1.0"
+      publish_npm:
+        description: Publish packages to npm after validation
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      publish: ${{ steps.release.outputs.publish }}
+      date: ${{ steps.release.outputs.date }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Resolve release metadata
+        id: release
+        shell: bash
+        env:
+          DISPATCH_VERSION: ${{ inputs.version }}
+          DISPATCH_PUBLISH: ${{ inputs.publish_npm }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish="true"
+          else
+            version="${DISPATCH_VERSION}"
+            publish="${DISPATCH_PUBLISH}"
+          fi
+          node --input-type=module -e \
+            'import { validateVersion } from "./npm/scripts/build-binaries.mjs"; validateVersion(process.argv[1]);' \
+            "${version}"
+          printf 'version=%s\n' "${version}" >>"${GITHUB_OUTPUT}"
+          printf 'publish=%s\n' "${publish}" >>"${GITHUB_OUTPUT}"
+          printf 'date=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"${GITHUB_OUTPUT}"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Test Go code
+        run: go test -race ./...
+
+      - name: Vet Go code
+        run: go vet ./...
+
+      - name: Test npm packaging tools
+        run: npm --prefix npm test
+
+  build:
+    needs: [prepare, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-15
+          - target: darwin-x64
+            runner: macos-15-intel
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: win32-arm64
+            runner: windows-11-arm
+          - target: win32-x64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Build native binary
+        shell: bash
+        run: |
+          node npm/scripts/build-binaries.mjs \
+            --version "${{ needs.prepare.outputs.version }}" \
+            --target "${{ matrix.target }}" \
+            --output .dist/npm-binaries \
+            --commit "${GITHUB_SHA}" \
+            --date "${{ needs.prepare.outputs.date }}"
+
+      - name: Smoke-test native binary
+        shell: bash
+        run: |
+          binary=".dist/npm-binaries/turnscope-${{ matrix.target }}"
+          if [[ "${{ matrix.target }}" == win32-* ]]; then
+            binary="${binary}.exe"
+          fi
+          node npm/scripts/smoke-binary.mjs \
+            --binary "${binary}" \
+            --version "${{ needs.prepare.outputs.version }}"
+
+      - name: Upload native binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: turnscope-${{ matrix.target }}
+          path: .dist/npm-binaries/*
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Download native binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: turnscope-*
+          path: .dist/npm-binaries
+          merge-multiple: true
+
+      - name: Build npm packages
+        run: |
+          node npm/scripts/build-packages.mjs \
+            --version "${{ needs.prepare.outputs.version }}" \
+            --artifacts .dist/npm-binaries \
+            --output .dist/npm-packages
+
+      - name: Verify npm package contents
+        run: node npm/scripts/verify-packages.mjs --root .dist/npm-packages
+
+      - name: Smoke-test npm installation
+        run: node npm/scripts/smoke-install.mjs --root .dist/npm-packages
+
+      - name: Upload npm package set
+        uses: actions/upload-artifact@v7
+        with:
+          name: turnscope-npm-packages
+          path: .dist/npm-packages
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-npm:
+    if: needs.prepare.outputs.publish == 'true'
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Use an OIDC-capable npm client
+        run: npm install --global npm@11.8.0
+
+      - name: Download npm package set
+        uses: actions/download-artifact@v8
+        with:
+          name: turnscope-npm-packages
+          path: .dist/npm-packages
+
+      - name: Restore executable modes and verify packages
+        shell: bash
+        run: |
+          chmod 755 .dist/npm-packages/turnscope/bin/turnscope.js
+          find .dist/npm-packages -type f -path '*/bin/turnscope' -exec chmod 755 {} +
+          node npm/scripts/verify-packages.mjs --root .dist/npm-packages
+
+      - name: Publish platform packages, then the main package
+        run: node npm/scripts/publish-packages.mjs --root .dist/npm-packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -4,6 +4,7 @@
 
 /turnscope
 /outputs/
+/.dist/
 
 coverage.out
 *.prof
