@@ -1,0 +1,38 @@
+name: npm cleanup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remove-legacy-packages:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Remove the legacy multi-package release
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm install --global npm@11.8.0
+          npm unpublish turnscope@0.1.0 --force
+          for package in \
+            @tageecc/turnscope-darwin-arm64@0.1.0 \
+            @tageecc/turnscope-darwin-x64@0.1.0 \
+            @tageecc/turnscope-linux-arm64@0.1.0 \
+            @tageecc/turnscope-linux-x64@0.1.0 \
+            @tageecc/turnscope-win32-arm64@0.1.0 \
+            @tageecc/turnscope-win32-x64@0.1.0
+          do
+            npm unpublish "${package}" --force
+          done
