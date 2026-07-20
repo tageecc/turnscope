@@ -9,7 +9,6 @@ on:
       version:
         description: Semantic version without the v prefix
         required: true
-        default: "0.1.1"
       publish_npm:
         description: Publish packages to npm after validation
         required: true
@@ -230,5 +229,3 @@ jobs:
 
       - name: Publish turnscope package
         run: node npm/scripts/publish-packages.mjs --root .dist/npm-packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
