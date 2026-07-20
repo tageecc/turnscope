@@ -7,14 +7,10 @@ import {
   platforms,
 } from "../lib/platforms.mjs";
 
-test("platform matrix contains unique runtime and package names", () => {
+test("platform matrix contains unique runtimes", () => {
   assert.equal(platforms.length, 6);
   assert.equal(
     new Set(platforms.map((platform) => platform.key)).size,
-    platforms.length,
-  );
-  assert.equal(
-    new Set(platforms.map((platform) => platform.packageName)).size,
     platforms.length,
   );
 });

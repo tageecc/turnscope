@@ -1,12 +1,12 @@
 import { constants } from "node:os";
-import { dirname, join } from "node:path";
-import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 import { platformForRuntime, platforms } from "./platforms.mjs";
 
-const require = createRequire(import.meta.url);
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export class TurnScopeLaunchError extends Error {
   constructor(message, options) {
@@ -18,7 +18,7 @@ export class TurnScopeLaunchError extends Error {
 export function resolveBinary({
   platform = process.platform,
   arch = process.arch,
-  resolvePackage = (specifier) => require.resolve(specifier),
+  root = packageRoot,
   fileExists = existsSync,
 } = {}) {
   const target = platformForRuntime(platform, arch);
@@ -31,25 +31,10 @@ export function resolveBinary({
     );
   }
 
-  let packageJSON;
-  try {
-    packageJSON = resolvePackage(`${target.packageName}/package.json`);
-  } catch (error) {
-    throw new TurnScopeLaunchError(
-      [
-        `The TurnScope binary package for ${platform}/${arch} is missing.`,
-        "Reinstall without --omit=optional:",
-        "  npm install --global turnscope",
-        `Expected package: ${target.packageName}`,
-      ].join("\n"),
-      { cause: error },
-    );
-  }
-
-  const binary = join(dirname(packageJSON), "bin", target.executable);
+  const binary = join(root, "vendor", target.key, target.executable);
   if (!fileExists(binary)) {
     throw new TurnScopeLaunchError(
-      `Package ${target.packageName} does not contain ${target.executable}. Reinstall turnscope.`,
+      `The turnscope package does not contain the bundled binary for ${platform}/${arch}. Reinstall turnscope.`,
     );
   }
   return binary;

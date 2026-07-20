@@ -34,16 +34,6 @@ function isPublished(name, version) {
   }
 }
 
-async function waitForPublished(name, version) {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    if (isPublished(name, version)) {
-      return true;
-    }
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 2500));
-  }
-  return false;
-}
-
 function publish(directory, { tag, dryRun }) {
   const args = ["publish", directory, "--access", "public", "--tag", tag];
   if (dryRun) {
@@ -67,32 +57,6 @@ export async function publishPackages(root, { tag, dryRun = false } = {}) {
     await readFile(resolve(outputDirectory, "manifest.json"), "utf8"),
   );
   const publishTag = tag ?? distTagForVersion(manifest.version);
-
-  for (const entry of manifest.platforms) {
-    if (!dryRun && isPublished(entry.name, manifest.version)) {
-      console.log(`already published: ${entry.name}@${manifest.version}`);
-      continue;
-    }
-    publish(resolve(outputDirectory, entry.directory), {
-      tag: publishTag,
-      dryRun,
-    });
-  }
-
-  if (!dryRun) {
-    const availability = await Promise.all(
-      manifest.platforms.map(async (entry) => ({
-        entry,
-        published: await waitForPublished(entry.name, manifest.version),
-      })),
-    );
-    const missing = availability
-      .filter(({ published }) => !published)
-      .map(({ entry }) => `${entry.name}@${manifest.version}`);
-    if (missing.length > 0) {
-      throw new Error(`Platform packages are missing from npm: ${missing.join(", ")}`);
-    }
-  }
 
   if (!dryRun && isPublished(manifest.root.name, manifest.version)) {
     console.log(`already published: ${manifest.root.name}@${manifest.version}`);

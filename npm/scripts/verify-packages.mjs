@@ -46,14 +46,8 @@ export async function verifyPackages(root) {
     throw new Error("Root package must not contain install lifecycle scripts");
   }
 
-  const expectedDependencies = Object.fromEntries(
-    platforms.map((platform) => [platform.packageName, manifest.version]),
-  );
-  if (
-    JSON.stringify(rootPackage.optionalDependencies) !==
-    JSON.stringify(expectedDependencies)
-  ) {
-    throw new Error("Root optionalDependencies do not match platform packages");
+  if (rootPackage.optionalDependencies) {
+    throw new Error("Root package must not depend on platform packages");
   }
 
   const reports = [];
@@ -76,28 +70,12 @@ export async function verifyPackages(root) {
   if ((launcher?.mode & 0o111) === 0) {
     throw new Error("Root npm launcher is not executable");
   }
-  reports.push(rootReport);
-
-  for (const entry of manifest.platforms) {
+  for (const entry of manifest.root.binaries) {
     const platform = platforms.find((candidate) => candidate.key === entry.key);
     if (!platform) {
       throw new Error(`Unknown platform in manifest: ${entry.key}`);
     }
-    const directory = resolve(outputDirectory, entry.directory);
-    const packageJSON = await readJSON(resolve(directory, "package.json"));
-    if (packageJSON.name !== platform.packageName) {
-      throw new Error(`Package name mismatch for ${entry.key}`);
-    }
-    if (packageJSON.version !== manifest.version) {
-      throw new Error(`Package version mismatch for ${entry.key}`);
-    }
-    if (
-      packageJSON.os?.[0] !== platform.nodePlatform ||
-      packageJSON.cpu?.[0] !== platform.nodeArch
-    ) {
-      throw new Error(`OS/CPU metadata mismatch for ${entry.key}`);
-    }
-    const binary = resolve(directory, entry.binary);
+    const binary = resolve(rootDirectory, entry.binary);
     await access(binary);
     const binaryStat = await stat(binary);
     if (binaryStat.size === 0) {
@@ -106,17 +84,16 @@ export async function verifyPackages(root) {
     if (platform.goos !== "windows" && (binaryStat.mode & 0o111) === 0) {
       throw new Error(`Binary is not executable for ${entry.key}`);
     }
-    const report = packDryRun(directory);
-    const packedBinary = report.files.find((file) => file.path === entry.binary);
+    const packedBinary = rootReport.files.find((file) => file.path === entry.binary);
     if (!packedBinary) {
       throw new Error(`npm package is missing ${entry.binary}`);
     }
     if (platform.goos !== "windows" && (packedBinary.mode & 0o111) === 0) {
       throw new Error(`Packed binary is not executable for ${entry.key}`);
     }
-    reports.push(report);
   }
 
+  reports.push(rootReport);
   return reports;
 }
 

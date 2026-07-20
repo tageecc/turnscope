@@ -42,13 +42,8 @@ export async function smokeInstall(root) {
   const manifest = JSON.parse(
     await readFile(resolve(outputDirectory, "manifest.json"), "utf8"),
   );
-  const platform = platformForRuntime(process.platform, process.arch);
-  if (!platform) {
+  if (!platformForRuntime(process.platform, process.arch)) {
     throw new Error(`Unsupported smoke-test host: ${process.platform}/${process.arch}`);
-  }
-  const entry = manifest.platforms.find((candidate) => candidate.key === platform.key);
-  if (!entry) {
-    throw new Error(`Manifest does not contain ${platform.key}`);
   }
 
   const temporary = await mkdtemp(join(tmpdir(), "turnscope-npm-install-"));
@@ -66,7 +61,6 @@ export async function smokeInstall(root) {
       return join(tarballs, report[0].filename);
     };
     const rootTarball = pack(resolve(outputDirectory, manifest.root.directory));
-    const platformTarball = pack(resolve(outputDirectory, entry.directory));
 
     await writeFile(
       join(temporary, "package.json"),
@@ -75,7 +69,6 @@ export async function smokeInstall(root) {
           private: true,
           dependencies: {
             turnscope: `file:${rootTarball}`,
-            [entry.name]: `file:${platformTarball}`,
           },
         },
         null,

@@ -40,19 +40,6 @@ async function writeJSON(path, value) {
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function platformReadme(platform) {
-  return `# ${platform.packageName}
-
-Platform-specific binary package for [TurnScope](${repository}).
-
-Install the main package instead:
-
-\`\`\`bash
-npm install --global turnscope
-\`\`\`
-`;
-}
-
 export async function buildPackages({ version, artifacts, output }) {
   validateVersion(version);
   const artifactDirectory = resolve(repositoryRoot, artifacts);
@@ -74,9 +61,6 @@ export async function buildPackages({ version, artifacts, output }) {
     await copyFile(resolve(repositoryRoot, file), resolve(rootDirectory, file));
   }
 
-  const optionalDependencies = Object.fromEntries(
-    platforms.map((platform) => [platform.packageName, version]),
-  );
   await writeJSON(resolve(rootDirectory, "package.json"), {
     name: "turnscope",
     ...common,
@@ -84,7 +68,7 @@ export async function buildPackages({ version, artifacts, output }) {
     bin: {
       turnscope: "bin/turnscope.js",
     },
-    files: ["bin", "lib"],
+    files: ["bin", "lib", "vendor"],
     engines: {
       node: ">=18",
     },
@@ -96,16 +80,14 @@ export async function buildPackages({ version, artifacts, output }) {
       "observability",
       "performance",
     ],
-    optionalDependencies,
     publishConfig: {
       access: "public",
     },
   });
 
-  const packages = [];
+  const binaries = [];
   for (const platform of platforms) {
-    const packageDirectory = resolve(outputDirectory, platform.key);
-    const binaryDirectory = resolve(packageDirectory, "bin");
+    const binaryDirectory = resolve(rootDirectory, "vendor", platform.key);
     const source = resolve(artifactDirectory, artifactName(platform));
     const destination = resolve(binaryDirectory, platform.executable);
     await mkdir(binaryDirectory, { recursive: true });
@@ -120,24 +102,9 @@ export async function buildPackages({ version, artifacts, output }) {
     if (platform.goos !== "windows") {
       await chmod(destination, 0o755);
     }
-    await writeFile(resolve(packageDirectory, "README.md"), platformReadme(platform));
-    await copyFile(resolve(repositoryRoot, "LICENSE"), resolve(packageDirectory, "LICENSE"));
-    await writeJSON(resolve(packageDirectory, "package.json"), {
-      name: platform.packageName,
-      ...common,
-      description: `TurnScope binary for ${platform.nodePlatform}/${platform.nodeArch}`,
-      os: [platform.nodePlatform],
-      cpu: [platform.nodeArch],
-      files: ["bin"],
-      publishConfig: {
-        access: "public",
-      },
-    });
-    packages.push({
+    binaries.push({
       key: platform.key,
-      name: platform.packageName,
-      directory: relative(outputDirectory, packageDirectory),
-      binary: relative(packageDirectory, destination),
+      binary: relative(rootDirectory, destination),
     });
   }
 
@@ -146,8 +113,8 @@ export async function buildPackages({ version, artifacts, output }) {
     root: {
       name: "turnscope",
       directory: relative(outputDirectory, rootDirectory),
+      binaries,
     },
-    platforms: packages,
   };
   await writeJSON(resolve(outputDirectory, "manifest.json"), manifest);
   return manifest;

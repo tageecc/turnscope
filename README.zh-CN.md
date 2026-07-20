@@ -17,7 +17,7 @@ TurnScope 是用于分析 Codex 本地会话耗时的只读终端工具。它关
 
 ## 安装
 
-通过 npm 安装当前平台的原生二进制：
+通过 npm 安装 TurnScope：
 
 ```bash
 npm install --global turnscope
@@ -30,7 +30,7 @@ turnscope --latest
 npx turnscope --latest
 ```
 
-npm 包支持 macOS、Linux 和 Windows 的 ARM64 与 x64 平台。安装过程使用 npm 平台包，不执行额外的 post-install 下载脚本。
+npm 包支持 macOS、Linux 和 Windows 的 ARM64 与 x64 平台。六个平台的原生二进制均包含在唯一的 `turnscope` 包中，安装过程不执行额外的下载脚本。
 
 通过 Go 安装：
 

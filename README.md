@@ -17,7 +17,7 @@ The default state directory is `~/.codex`.
 
 ## Installation
 
-Install the platform-specific native binary through npm:
+Install TurnScope through npm:
 
 ```bash
 npm install --global turnscope
@@ -30,7 +30,7 @@ Run without a global installation:
 npx turnscope --latest
 ```
 
-The npm package supports macOS, Linux, and Windows on ARM64 and x64. It uses npm platform packages and does not run a post-install download script.
+The npm package supports macOS, Linux, and Windows on ARM64 and x64. All native binaries are included in the single `turnscope` package; installation does not run a download script.
 
 Install with Go:
 

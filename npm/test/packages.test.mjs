@@ -24,7 +24,7 @@ test("npm dist-tags distinguish stable and prerelease versions", () => {
   assert.equal(distTagForVersion("1.2.3-beta.1"), "next");
 });
 
-test("buildPackages creates and verifies the complete npm package set", async () => {
+test("buildPackages creates and verifies one complete npm package", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "turnscope-npm-test-"));
   const artifacts = join(temporary, "artifacts");
   const output = join(temporary, "packages");
@@ -44,18 +44,18 @@ test("buildPackages creates and verifies the complete npm package set", async ()
       artifacts,
       output,
     });
-    assert.equal(manifest.platforms.length, 6);
+    assert.equal(manifest.root.binaries.length, 6);
 
     const rootPackage = JSON.parse(
       await readFile(join(output, "turnscope", "package.json"), "utf8"),
     );
     assert.equal(rootPackage.name, "turnscope");
     assert.equal(rootPackage.version, "0.1.0-test.1");
-    assert.equal(Object.keys(rootPackage.optionalDependencies).length, 6);
+    assert.equal(rootPackage.optionalDependencies, undefined);
 
     const reports = await verifyPackages(output);
-    assert.equal(reports.length, 7);
-    assert.equal(reports.at(-1).name, "@tageecc/turnscope-win32-x64");
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].name, "turnscope");
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

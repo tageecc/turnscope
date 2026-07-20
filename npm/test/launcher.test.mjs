@@ -8,36 +8,30 @@ import {
   TurnScopeLaunchError,
 } from "../lib/launcher.mjs";
 
-test("resolveBinary selects the package for the runtime", () => {
-  let requested;
+test("resolveBinary selects the bundled binary for the runtime", () => {
   const binary = resolveBinary({
     platform: "darwin",
     arch: "arm64",
-    resolvePackage(specifier) {
-      requested = specifier;
-      return "/packages/darwin-arm64/package.json";
-    },
+    root: "/package",
     fileExists: () => true,
   });
 
-  assert.equal(requested, "@tageecc/turnscope-darwin-arm64/package.json");
-  assert.equal(binary, join("/packages/darwin-arm64", "bin", "turnscope"));
+  assert.equal(binary, join("/package", "vendor", "darwin-arm64", "turnscope"));
 });
 
-test("resolveBinary reports omitted optional dependencies", () => {
+test("resolveBinary reports a missing bundled binary", () => {
   assert.throws(
     () =>
       resolveBinary({
         platform: "linux",
         arch: "x64",
-        resolvePackage() {
-          throw new Error("missing");
-        },
+        root: "/package",
+        fileExists: () => false,
       }),
     (error) => {
       assert.ok(error instanceof TurnScopeLaunchError);
-      assert.match(error.message, /--omit=optional/);
-      assert.match(error.message, /@tageecc\/turnscope-linux-x64/);
+      assert.match(error.message, /bundled binary/);
+      assert.match(error.message, /linux\/x64/);
       return true;
     },
   );
